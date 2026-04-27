@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor Técnico Express</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --card: #ffffff;
+        }
+        body { font-family: system-ui, sans-serif; background: var(--bg); margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: auto; }
+        .card { background: var(--card); padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h2 { color: var(--primary); margin-top: 0; }
+        input, button, select { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        #canvas-assinatura { border: 2px dashed #ccc; background: #fff; cursor: crosshair; width: 100%; height: 150px; }
+        .item-lista { border-bottom: 1px solid #eee; padding: 10px 0; display: flex; justify-content: space-between; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Painel de Controle Técnico</h1>
+
+    <div class="card">
+        <h2>📦 Inventário de Equipamentos</h2>
+        <div class="grid">
+            <input type="text" id="eq-nome" placeholder="Nome do Equipamento (Ex: Starlink Mini)">
+            <input type="number" id="eq-valor" placeholder="Valor Estimado (R$)">
+        </div>
+        <button onclick="salvarEquipamento()">Adicionar ao Inventário</button>
+        <div id="lista-inventario"></div>
+    </div>
+
+    <div class="card">
+        <h2>📄 Gerador de Orçamento Rápido</h2>
+        <input type="text" id="cliente-nome" placeholder="Nome do Cliente">
+        <textarea id="servico-desc" style="width:100%; height:60px;" placeholder="Descrição do Serviço/Cotação"></textarea>
+        
+        <p>Assinatura Digital (Toque ou Mouse):</p>
+        <canvas id="canvas-assinatura"></canvas>
+        <button style="background:#64748b; font-size: 12px;" onclick="limparAssinatura()">Limpar Assinatura</button>
+        
+        <div class="grid" style="margin-top:15px;">
+            <button onclick="gerarRelatorio()">Gerar Resumo em Texto</button>
+            <button onclick="compartilharWhatsApp()" style="background:#25d366;">Enviar via WhatsApp</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- LÓGICA DE INVENTÁRIO (LocalStorage) ---
+    function salvarEquipamento() {
+        const nome = document.getElementById('eq-nome').value;
+        const valor = document.getElementById('eq-valor').value;
+        if(!nome || !valor) return alert("Preencha os campos!");
+
+        const equipamentos = JSON.parse(localStorage.getItem('inventario') || '[]');
+        equipamentos.push({ nome, valor, data: new Date().toLocaleDateString() });
+        localStorage.setItem('inventario', JSON.stringify(equipamentos));
+        
+        document.getElementById('eq-nome').value = '';
+        document.getElementById('eq-valor').value = '';
+        renderizarLista();
+    }
+
+    function renderizarLista() {
+        const lista = document.getElementById('lista-inventario');
+        const dados = JSON.parse(localStorage.getItem('inventario') || '[]');
+        lista.innerHTML = dados.map(i => `
+            <div class="item-lista">
+                <span><strong>${i.nome}</strong> - R$ ${i.valor}</span>
+                <small>${i.data}</small>
+            </div>
+        `).join('');
+    }
+
+    // --- LÓGICA DA ASSINATURA (Canvas) ---
+    const canvas = document.getElementById('canvas-assinatura');
+    const ctx = canvas.getContext('2d');
+    let desenhando = false;
+
+    function ajustarCanvas() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+    }
+    window.addEventListener('resize', ajustarCanvas);
+    ajustarCanvas();
+
+    function iniciarDesenho(e) { desenhando = true; desenhar(e); }
+    function pararDesenho() { desenhando = false; ctx.beginPath(); }
+    
+    function desenhar(e) {
+        if (!desenhando) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX || e.touches[0].clientX) - rect.left;
+        const y = (e.clientY || e.touches[0].clientY) - rect.top;
+
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#000';
+
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+    }
+
+    canvas.addEventListener('mousedown', iniciarDesenho);
+    canvas.addEventListener('mousemove', desenhar);
+    canvas.addEventListener('mouseup', pararDesenho);
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); iniciarDesenho(e); });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); desenhar(e); });
+    canvas.addEventListener('touchend', pararDesenho);
+
+    function limparAssinatura() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+    // --- INTEGRAÇÃO E SAÍDA ---
+    function compartilharWhatsApp() {
+        const cliente = document.getElementById('cliente-nome').value;
+        const desc = document.getElementById('servico-desc').value;
+        const texto = `Olá ${cliente}, segue resumo da cotação: ${desc}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`);
+    }
+
+    function gerarRelatorio() {
+        const cliente = document.getElementById('cliente-nome').value;
+        const dados = localStorage.getItem('inventario');
+        alert(`Relatório para ${cliente}:\n\nInventário Atual: ${dados}`);
+    }
+
+    renderizarLista();
+</script>
+
+</body>
+</html>
